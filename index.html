@@ -929,11 +929,13 @@ function previewHtml(d){
   const inner=prof.map(...).join('');
   let body='';
   d.reports.forEach((r,i)=>{
-    let waktu=r.waktu;
+        let waktu=r.waktu;
     // Tanggal hanya ditambahkan SEKALI di laporan pertama,
     // dan hanya jika waktu belum mengandung tanggal tersebut.
-    if(i===0 && r.autoTanggal && !waktu.includes(hariTgl(d.tanggal)) && !waktu.includes(tglIndo(d.tanggal))){
-      waktu += '\n' + hariTgl(d.tanggal);}
+    if(i===0 && r.autoTanggal){
+      const sudahAda = waktu.includes(hariTgl(d.tanggal)) || waktu.includes(tglIndo(d.tanggal));
+      if(!sudahAda) waktu += '\n' + hariTgl(d.tanggal);
+    }
     const rows=[['Jenis RHK',r.rhk],['Waktu Pelaksanaan',waktu],['Jenis Kegiatan',r.kegiatan],['Output yang di hasilkan',r.output]]
       .map(([k,v])=>`<tr><td style="width:120px">${esc(k)}</td><td style="width:14px">:</td><td>${k==='Jenis RHK'&&r.rhkLabel?`<b>${esc(r.rhkLabel)}:</b> `:''}${pre(v)}</td></tr>`).join('');
     body+=`<div style="font-weight:700;margin:14px 0 6px;font-size:11px">Laporan ${i+1}</div>`;
