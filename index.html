@@ -813,7 +813,7 @@ let rsT;window.addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout((
 /* ================================================================
    BUAT SKP — MULTI LAPORAN
    ================================================================ */
-function newReport(){return {rhkLabel:'',rhk:'',waktu:'',kegiatan:'',output:'',fotos:[],_autoTgl:true,_rhkSel:null,_waktuSel:null,_kegSel:null,_outSel:null};}
+function newReport(){return {rhkLabel:'',rhk:'',waktu:'',kegiatan:'',output:'',fotos:[],_rhkSel:null,_waktuSel:null,_kegSel:null,_outSel:null};}
 S.reports=[newReport()];
 
 /* Setelah daftar RHK/waktu berubah, indeks pilihan lama bisa salah — cocokkan ulang */
@@ -851,7 +851,7 @@ function renderReports(){
           <label>Waktu Pelaksanaan</label>
           <select data-f="waktuSel" data-idx="${idx}"><option value="">${waktuAll.length?'— Pilih dari daftar —':'Belum ada pilihan'}</option>${waktuOptions}</select>
           <textarea data-f="waktu" data-idx="${idx}" placeholder="Waktu pelaksanaan">${esc(r.waktu)}</textarea>
-          ${idx===0?`<label class="chk"><input type="checkbox" data-f="autoTgl" data-idx="${idx}" ${r._autoTgl!==false?'checked':''}> Tambahkan hari &amp; tanggal otomatis (laporan pertama)</label>`:''}
+          <small class="tgl-hint" style="display:block;color:var(--mute);font-size:12px;margin-top:6px">${tglHint()}</small>
         </div>
         <div class="field">
           <label>Jenis Kegiatan</label>
@@ -896,7 +896,6 @@ function renderReports(){
       grow(ta);
     };
   });
-  L.querySelectorAll('input[type=checkbox][data-f="autoTgl"]').forEach(cb=>cb.onchange=()=>{S.reports[+cb.dataset.idx]._autoTgl=cb.checked;});
   L.querySelectorAll('[data-del-foto]').forEach(b=>b.onclick=e=>{
     e.preventDefault();const[i,j]=b.dataset.delFoto.split(':').map(Number);
     S.reports[i].fotos.splice(j,1);renderReports();
@@ -936,28 +935,30 @@ function waktuDenganTanggal(waktu,tgl){
   if(!adaTanggal(hasil,tgl))hasil+=(hasil?'\n':'')+hariTgl(tgl);
   return hasil;
 }
+function tglHint(){
+  const t=$('#f-tanggal').value;
+  return t?'Otomatis ditambahkan: <b>'+esc(hariTgl(t))+'</b>':'Hari &amp; tanggal diambil otomatis dari Tanggal pelaksanaan';
+}
+['input','change'].forEach(ev=>$('#f-tanggal').addEventListener(ev,()=>document.querySelectorAll('.tgl-hint').forEach(e=>e.innerHTML=tglHint())));
 function collectSession(){
   const tanggal=$('#f-tanggal').value;
   const d={
     tanggal:tanggal,
     tempat:$('#f-tempat').value.trim(),
     sertakanTtd:$('#f-ttd').checked,
-    reports:S.reports.map((r,i)=>{
-      const auto=i===0&&r._autoTgl!==false&&tanggal;
-      return {
-        rhkLabel:r.rhkLabel,rhk:r.rhk.trim(),
-        waktu:auto?waktuDenganTanggal(r.waktu.trim(),tanggal):r.waktu.trim(),
-        kegiatan:r.kegiatan.trim(),output:r.output.trim(),
-        autoTanggal:false, // tanggal sudah ditambahkan di sini, server tidak perlu menambah lagi
-        fotos:r.fotos.map(p=>({dataUrl:p.dataUrl,b64:p.b64,mime:p.mime}))
-      };
-    })
+    // Hari & tanggal pelaksanaan selalu dimasukkan otomatis ke Waktu Pelaksanaan
+    reports:S.reports.map(r=>({
+      rhkLabel:r.rhkLabel,rhk:r.rhk.trim(),
+      waktu:tanggal?waktuDenganTanggal(r.waktu.trim(),tanggal):r.waktu.trim(),
+      kegiatan:r.kegiatan.trim(),output:r.output.trim(),
+      autoTanggal:false, // tanggal sudah dimasukkan di sini, server tidak perlu menambah lagi
+      fotos:r.fotos.map(p=>({dataUrl:p.dataUrl,b64:p.b64,mime:p.mime}))
+    }))
   };
   if(!d.tanggal){toast('Tanggal belum diisi');return null;}
   for(let i=0;i<d.reports.length;i++){
     const r=d.reports[i];
     if(!r.rhk){toast(`Laporan ${i+1}: Jenis RHK belum diisi`);return null;}
-    if(!r.waktu){toast(`Laporan ${i+1}: Waktu belum diisi`);return null;}
     if(!r.kegiatan){toast(`Laporan ${i+1}: Jenis Kegiatan belum diisi`);return null;}
     if(!r.output){toast(`Laporan ${i+1}: Output belum diisi`);return null;}
   }
