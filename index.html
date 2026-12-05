@@ -880,7 +880,7 @@ function collectSession(){
   const d={
     tanggal:$('#f-tanggal').value,
     tempat:$('#f-tempat').value.trim(),sertakanTtd:$('#f-ttd').checked,
-    reports:S.reports.map(r=>({rhkLabel:r.rhkLabel,rhk:r.rhk,waktu:r.waktu,kegiatan:r.kegiatan,output:r.output,autoTanggal:r._autoTgl!==false,fotos:r.fotos.map(p=>({dataUrl:p.dataUrl,b64:p.b64,mime:p.mime}))}))
+        reports:S.reports.map((r,i)=>({rhkLabel:r.rhkLabel,rhk:r.rhk,waktu:r.waktu,kegiatan:r.kegiatan,output:r.output,autoTanggal:i===0?(r._autoTgl!==false):false,fotos:r.fotos.map(p=>({dataUrl:p.dataUrl,b64:p.b64,mime:p.mime}))}))
   };
   if(!d.tanggal){toast('Tanggal belum diisi');return null;}
   for(let i=0;i<d.reports.length;i++){
