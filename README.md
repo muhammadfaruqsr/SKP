@@ -11,3 +11,14 @@ permintaan anonim ke URL web app Apps Script. Karena itu bisa dibuka dengan akun
 
 Syarat di Apps Script: deployment "Jalankan sebagai: Saya" dan "Yang memiliki akses: Siapa saja",
 kode `Code.gs` terbaru (ada fungsi `doPost`), lalu Deploy → Versi baru.
+
+## APK Android
+
+Workflow `.github/workflows/apk.yml` membungkus aplikasi ini jadi APK (Capacitor), tanpa mengubah fungsinya.
+
+1. Tab **Actions** → **Build APK** → **Run workflow** (atau push tag, mis. `v1.0`).
+2. Setelah hijau (±5 menit), unduh `SKP-Harian-apk` di bagian *Artifacts*. Kalau lewat tag, `SKP-Harian.apk` juga ada di **Releases**.
+3. Pindahkan ke HP, buka, izinkan "Instal dari sumber tidak dikenal".
+
+APK memuat `index.html` langsung (jalan tanpa GitHub Pages); data tetap lewat URL Apps Script di `index.html`.
+Setelah mengubah `index.html`, jalankan workflow lagi untuk APK baru.

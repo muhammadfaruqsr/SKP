@@ -1,0 +1,42 @@
+# Build APK: Actions → "Build APK" → Run workflow, atau push tag (mis. v1.0).
+# APK debug-signed (cukup untuk install langsung). shortcut: belum release-signed, upgrade bila mau ke Play Store.
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Proyek Android (Capacitor)
+        run: |
+          mkdir www && cp index.html manifest.webmanifest icon-*.png apple-touch-icon.png www/
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          npx cap init "SKP Harian" id.skp.harian --web-dir www
+          npx cap add android
+      - name: Ikon aplikasi
+        run: |
+          res=android/app/src/main/res
+          find $res -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' | xargs -n1 cp icon-512.png
+          find $res -name 'ic_launcher_foreground.png' | xargs -n1 cp icon-maskable-512.png
+          sed -i 's/#FFFFFF/#14958a/' $res/values/ic_launcher_background.xml
+      - name: Build
+        run: |
+          npx cap sync android
+          cd android && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../SKP-Harian.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: SKP-Harian-apk, path: SKP-Harian.apk }
+      - name: Rilis (hanya push tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" SKP-Harian.apk --generate-notes
