@@ -217,6 +217,8 @@ textarea{resize:none;overflow:hidden;min-height:76px}
 .report-card .rc-del[disabled]{opacity:.4;cursor:not-allowed}
 .add-report-row{display:flex;gap:8px;margin-top:8px}
 .add-report-row .btn{flex:1}
+.quick.wide{grid-column:1/-1}
+#k-list .hist .info a{margin-top:3px}
 </style>
 <meta name="theme-color" content="#0f766e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -267,7 +269,8 @@ textarea{resize:none;overflow:hidden;min-height:76px}
     <button class="quick" data-go="buat"><div class="q-ic" data-ic="plus"></div><b>Buat SKP</b><small>Baru</small></button>
     <button class="quick" data-go="riwayat"><div class="q-ic" data-ic="clock"></div><b>Riwayat</b><small id="g-r-count">0 laporan</small></button>
     <button class="quick" data-go="absen"><div class="q-ic" data-ic="cal"></div><b>Jadwal</b><small>Absen &amp; Masuk</small></button>
-    <button class="quick" id="g-export-all"><div class="q-ic" data-ic="file"></div><b>Backup</b><small>Simpan data ke file</small></button>
+    <button class="quick" data-go="rekap"><div class="q-ic" data-ic="file"></div><b>Rekap</b><small>Per RHK per tahun</small></button>
+    <button class="quick wide" id="g-export-all"><div class="q-ic" data-ic="file"></div><b>Backup</b><small>Simpan data ke file</small></button>
   </div>
 </section>
 
@@ -331,6 +334,22 @@ textarea{resize:none;overflow:hidden;min-height:76px}
   <div class="jpanel" id="jp-masuk"></div>
 </section>
 
+
+<!-- ================= REKAP ================= -->
+<section class="tab" id="tab-rekap">
+  <div class="card">
+    <h2>Rekap SKP per RHK</h2>
+    <p class="sub">Satu folder Google Drive untuk tiap RHK per tahun: salinan PDF harian + daftar rekap.</p>
+    <div class="hmon">
+      <button class="ib" id="k-prev" aria-label="Tahun sebelumnya"><i data-ic="chl"></i></button>
+      <div class="calt"><b id="k-title">–</b><small id="k-sub"></small></div>
+      <button class="ib" id="k-next" aria-label="Tahun berikutnya"><i data-ic="chr"></i></button>
+    </div>
+    <button class="btn pri block" id="k-go"><i data-ic="refresh"></i><span>Buat / Perbarui Rekap</span></button>
+    <p class="sub" id="k-msg" style="margin:10px 0 0"></p>
+  </div>
+  <div id="k-list"></div>
+</section>
 
 <!-- ================= SETTING ================= -->
 <section class="tab" id="tab-setting">
@@ -595,11 +614,12 @@ function rhkLabels(x){
    TABS
    ================================================================ */
 function go(tab){
-  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(tab==='rekap'?'beranda':tab)));
   $$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));
   scrollTo({top:0,behavior:'smooth'});
   if(tab==='beranda')requestAnimationFrame(loadBeranda);
   if(tab==='riwayat')loadRiwayat();
+  if(tab==='rekap')loadRekap();
   if(tab==='setting')renderSetting();
   if(tab==='absen')Object.values(CAL).forEach(c=>{c.init();c.load(c.ym);});
   growIn($('#tab-'+tab));
@@ -1290,6 +1310,67 @@ mkCal('ab','absen','Absen','shift',{
   '1':{n:'Shift 1 · Pagi',j:'07.00–15.00',b:'Pagi'},'2':{n:'Shift 2 · Sore',j:'15.00–23.00',b:'Sore'},'3':{n:'Shift 3 · Malam',j:'23.00–07.00',b:'Malam'},
   P:{n:'Lepas Piket',b:'Lepas'},L:{n:'Libur',b:'Libur'}});
 mkCal('mk','masuk','Masuk','status',{M:{n:'Masuk',b:'Masuk'},P:{n:'Lepas Piket',b:'Lepas'},L:{n:'Libur',b:'Libur'}});
+
+/* ================================================================
+   REKAP PER RHK PER TAHUN
+   Server (Rekap.gs) menyalin PDF harian ke folder "Rekap SKP/<tahun>/<RHK>" dan membuat PDF daftar.
+   ================================================================ */
+const RK={y:new Date().getFullYear(),folders:{},busy:false};
+const rekapKey=l=>String(l||'').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim().slice(0,40)||'Tanpa RHK';
+function rekapGroups(y){
+  const g={};
+  (S.riwayat||[]).filter(x=>String(x.tanggal||'').indexOf(y+'-')===0).forEach(x=>{
+    const ls=[...new Set(rhkLabels(x).map(rekapKey))];
+    (ls.length?ls:['Tanpa RHK']).forEach(l=>{(g[l]=g[l]||[]).push(String(x.id));});
+  });
+  return g;
+}
+const rekapErr=e=>/Fungsi tidak dikenal/.test(e.message)?'Server belum diperbarui: tempel Rekap.gs, daftarkan di doPost, lalu Deploy versi baru (lihat README).':e.message;
+function renderRekap(){
+  const y=RK.y,g=rekapGroups(y),f=RK.folders[y]||{};
+  const keys=[...new Set([...Object.keys(g),...Object.keys(f)])].sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));
+  $('#k-title').textContent='Tahun '+y;
+  $('#k-sub').textContent=keys.length?keys.length+' RHK':'Belum ada laporan';
+  $('#k-go').disabled=RK.busy||!Object.keys(g).length;
+  $('#k-list').innerHTML=keys.length?keys.map(l=>{
+    const n=(g[l]||[]).length,d=f[l];
+    return `<div class="hist"><div class="date"><b>${n}</b><span>laporan</span></div>
+      <div class="info"><strong>${esc(l)}</strong>${d?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url)}</a>`:'<small>Rekap belum dibuat</small>'}</div>
+      ${d?`<div class="acts"><button class="ib" data-copy="${esc(d.url)}" title="Salin link">${ic('copy')}</button><a class="ib" href="${esc(d.url)}" target="_blank" rel="noopener" title="Buka folder">${ic('ext')}</a></div>`:''}</div>`;
+  }).join(''):'<div class="empty">Belum ada laporan di tahun ini.</div>';
+  $$('[data-copy]',$('#k-list')).forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+}
+async function loadRekap(){
+  $('#k-msg').textContent='';renderRekap();
+  const y=RK.y;
+  try{
+    const r=parseRes(await api('getRekap',String(y)),null);
+    if(r&&r.error)throw new Error(r.error);
+    if(r&&Array.isArray(r.rhk))RK.folders[y]=Object.fromEntries(r.rhk.map(x=>[x.label,x]));
+  }catch(e){$('#k-msg').textContent='Gagal memuat rekap: '+rekapErr(e);}
+  if(y===RK.y)renderRekap();
+}
+$('#k-prev').onclick=()=>{RK.y--;loadRekap();};
+$('#k-next').onclick=()=>{RK.y++;loadRekap();};
+$('#k-go').onclick=async()=>{
+  if(RK.busy)return;
+  const y=RK.y,btn=$('#k-go'),lbl=btn.querySelector('span');
+  RK.busy=true;btn.disabled=true;lbl.textContent='Memproses… bisa 1–3 menit';$('#k-msg').textContent='';
+  try{
+    const fresh=parseRes(await api('getRiwayat'),null);
+    if(Array.isArray(fresh))S.riwayat=fresh;
+    const g=rekapGroups(y),groups=Object.keys(g).map(l=>({label:l,ids:g[l]}));
+    if(!groups.length)throw new Error('Belum ada laporan di tahun '+y+'.');
+    const r=parseRes(await api('buatRekap',String(y),groups),null);
+    if(!r)throw new Error('Server tidak mengembalikan data.');
+    if(r.error)throw new Error(r.error);
+    RK.folders[y]=Object.assign(RK.folders[y]||{},Object.fromEntries((r.rhk||[]).map(x=>[x.label,x])));
+    const hil=(r.rhk||[]).reduce((n,x)=>n+(x.hilang||0),0);
+    $('#k-msg').textContent=(r.selesai?'Rekap selesai ✓':'Belum semua tersalin ('+r.tersisa+' RHK tersisa). Tekan tombol lagi untuk melanjutkan.')+(hil?' '+hil+' file tidak ditemukan di Drive.':'');
+    toast(r.selesai?'Rekap '+y+' selesai ✓':'Rekap sebagian — tekan lagi');
+  }catch(e){const m=rekapErr(e);$('#k-msg').textContent='Gagal: '+m;toast('Gagal: '+m);}
+  finally{RK.busy=false;lbl.textContent='Buat / Perbarui Rekap';renderRekap();}
+};
 
 /* ================================================================
    INIT

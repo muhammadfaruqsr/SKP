@@ -22,3 +22,18 @@ Workflow `.github/workflows/apk.yml` membungkus aplikasi ini jadi APK (Capacitor
 
 APK memuat `index.html` langsung (jalan tanpa GitHub Pages); data tetap lewat URL Apps Script di `index.html`.
 Setelah mengubah `index.html`, jalankan workflow lagi untuk APK baru.
+
+## Rekap per RHK per tahun
+
+Menu **Rekap** (tile di Beranda) membuat satu folder Google Drive untuk tiap RHK per tahun:
+`SKP Harian / Rekap SKP / <tahun> / <RHK n> /` berisi salinan PDF laporan harian + `Daftar Rekap <RHK> <tahun>.pdf`.
+Aplikasi hanya menampilkan link folder tiap RHK. Laporan yang memuat beberapa RHK disalin ke tiap folder RHK terkait.
+Menekan tombol lagi hanya menyalin laporan baru dan membuang salinan yang sumbernya sudah diganti/dihapus.
+
+Pemasangan backend (sekali):
+1. Apps Script → tombol **+** → **Script** → beri nama `Rekap` → tempel isi `apps-script/Rekap.gs`.
+2. Di `Code.gs`, tambahkan dua nama ini ke daftar putih di `doPost` (objek `api`):
+   `getRekap: getRekap, buatRekap: buatRekap`
+3. **Deploy → Kelola deployment → Edit → Versi baru → Deploy**. Izinkan akses Drive/Dokumen bila diminta.
+
+`Rekap.gs` memakai fungsi yang sudah ada di `Code.gs`: `getFolder_`, `profilRaw_`, `riwayatList_`, `FONT_`, `FS_`.
